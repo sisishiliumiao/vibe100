@@ -101,6 +101,27 @@ async function loadAll(ownerId) {
 
 const EMPTY = { projects: [], logs: [], achievements: {} };
 
+// 旧封面存的是本地路径 /uploads/xxx，换电脑或重新发布就会裂图。
+// 登录后把它读回来内嵌进数据库，之后不再依赖任何本地文件。只做一次：迁移完就是 data URL。
+async function inlineLocalCovers(d, ownerId) {
+  for (const p of d.projects) {
+    if (!p.cover || !p.cover.startsWith('/uploads/')) continue;
+    try {
+      const blob = await (await fetch(p.cover)).blob();
+      if (!blob.type.startsWith('image/')) continue;
+      const dataUrl = await new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = () => reject(new Error('读取失败'));
+        r.readAsDataURL(blob);
+      });
+      const rows = unwrap(await db.from('projects').update({ cover: dataUrl })
+        .eq('id', p.id).eq('owner_id', ownerId).select('id'), '迁移封面');
+      if (rows.length) p.cover = dataUrl;
+    } catch (e) { /* 读不到就保留原样，下次再试 */ }
+  }
+}
+
 // 成就解锁记录补写到云端；返回本次新解锁的 id
 async function syncAchievements(d, ownerId) {
   const newly = evaluateAchievements(d);
@@ -201,6 +222,7 @@ export const api = {
       ctx.canEdit = true;
       ctx.ownerName = ctx.profile.display_name;
       const d = await loadAll(ctx.ownerId);
+      await inlineLocalCovers(d, ctx.ownerId);
       const out = payload(d, await syncAchievements(d, ctx.ownerId));
       if (code && !shared) out.shareError = '这个分享链接无效，或者对方已经关闭分享。';
       return out;

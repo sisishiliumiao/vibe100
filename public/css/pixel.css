@@ -413,7 +413,7 @@ button, input, select, textarea {
   margin-bottom: 20px;
   border-color: var(--amber);
 }
-.banner .hint { flex: 1; }
+.banner .hint { flex: 1 1 220px; }
 .field label.switch {
   display: flex;
   align-items: center;

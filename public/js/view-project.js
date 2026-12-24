@@ -34,7 +34,7 @@ export function renderProject() {
   }
   const logs = logsOf(p.id).sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
   const meta = [
-    ['创建于', p.createdAt],
+    ['开始于', p.createdAt],
     ['状态', STATUS_TEXT[p.status]],
     ['开发记录', `${logs.length} 条`],
     ['有记录的天数', `${new Set(logs.map((l) => l.date)).size} 天`],

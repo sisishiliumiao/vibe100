@@ -2,6 +2,7 @@
 import { h, openModal, toast, STATUS_TEXT } from './ui.js';
 import { api } from './api.js';
 import { store, run } from './store.js';
+import { today } from './engine.js';
 
 // 封面内嵌进数据库（访客要能直接看到，云存储对未登录用户不可读）
 // 统一压到 640px 宽以内，避免把几 MB 的原图塞进数据行
@@ -38,6 +39,17 @@ export function openProjectForm(project) {
   const status = h('select', { class: 'select' },
     Object.entries(STATUS_TEXT).map(([k, v]) => h('option', { value: k, selected: p.status === k }, v)));
   const progress = h('input', { class: 'input', type: 'number', min: 0, max: 100, value: p.progress });
+  const startAt = h('input', { class: 'input', type: 'date', value: p.createdAt || today() });
+  const endAt = h('input', { class: 'input', type: 'date', value: p.completedAt || '' });
+  // 结束日期只在「已完成」时有意义：切到已完成自动填今天，切走就清空
+  const syncEnd = () => {
+    const done = status.value === 'done';
+    endAt.disabled = !done;
+    if (done && !endAt.value) endAt.value = today();
+    if (!done) endAt.value = '';
+  };
+  status.addEventListener('change', syncEnd);
+  syncEnd();
   const repo = h('input', { class: 'input', value: p.repo, placeholder: 'https://github.com/...' });
   const cover = h('input', { class: 'input', value: p.cover, placeholder: '上传图片后自动填入，也可直接贴链接' });
   const preview = h('div', { class: 'detail-cover', style: { maxWidth: '200px', marginTop: '8px' } });
@@ -88,6 +100,8 @@ export function openProjectForm(project) {
       repo: repo.value,
       cover: cover.value,
       color,
+      createdAt: startAt.value,
+      completedAt: endAt.value,
     };
     try {
       await run(() => (isEdit ? api.updateProject(p.id, body) : api.createProject(body)));
@@ -104,6 +118,9 @@ export function openProjectForm(project) {
     h('div', { class: 'row' },
       h('div', { class: 'field' }, h('label', null, '状态'), status),
       h('div', { class: 'field' }, h('label', null, '进度 %（选“已完成”会自动拉满）'), progress)),
+    h('div', { class: 'row' },
+      h('div', { class: 'field' }, h('label', null, '开始日期'), startAt),
+      h('div', { class: 'field' }, h('label', null, '结束日期（状态选“已完成”才能填）'), endAt)),
     h('div', { class: 'field' }, h('label', null, 'GitHub 仓库链接'), repo),
     h('div', { class: 'field' },
       h('label', null, '封面'),

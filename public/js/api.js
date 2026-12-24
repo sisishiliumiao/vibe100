@@ -311,10 +311,10 @@ function normalizeProject(body, existing, projectCount) {
     status: body.status ?? base.status ?? 'dev',
     repo: text(body.repo ?? base.repo, 200, '仓库链接'),
     color: body.color ?? base.color,
-    createdAt: base.createdAt || today(),
+    createdAt: dateOr(body.createdAt, base.createdAt || today(), '开始日期'),
     pausedAt: base.pausedAt || null,
     revivedAt: base.revivedAt || null,
-    completedAt: base.completedAt || null,
+    completedAt: 'completedAt' in body ? dateOr(body.completedAt, null, '结束日期') : (base.completedAt || null),
   };
   if (!Number.isFinite(p.progress) || p.progress < 0 || p.progress > 100) throw fail('进度必须是 0-100 的数字');
   if (!['dev', 'done', 'paused'].includes(p.status)) throw fail('状态不合法');
@@ -337,6 +337,7 @@ function normalizeProject(body, existing, projectCount) {
   } else {
     p.completedAt = null;
   }
+  if (p.completedAt && p.completedAt < p.createdAt) throw fail('结束日期不能早于开始日期');
   return p;
 }
 
@@ -359,5 +360,13 @@ function text(v, max, field, required) {
   const s = typeof v === 'string' ? v.trim() : '';
   if (required && !s) throw fail(`${field}不能为空`);
   if (s.length > max) throw fail(`${field}最多 ${max} 字`);
+  return s;
+}
+
+// 日期字段：必须是 YYYY-MM-DD；没传就用 fallback
+function dateOr(v, fallback, field) {
+  const s = typeof v === 'string' ? v.trim() : '';
+  if (!s) return fallback;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || Number.isNaN(Date.parse(s))) throw fail(`${field}格式应为 YYYY-MM-DD`);
   return s;
 }

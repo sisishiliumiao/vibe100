@@ -3,6 +3,29 @@ import { h, openModal, toast, STATUS_TEXT } from './ui.js';
 import { api } from './api.js';
 import { store, run } from './store.js';
 
+// 封面内嵌进数据库（访客要能直接看到，云存储对未登录用户不可读）
+// 统一压到 640px 宽以内，避免把几 MB 的原图塞进数据行
+function shrinkToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('读取图片失败'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('这不是能识别的图片'));
+      img.onload = () => {
+        const scale = Math.min(1, 640 / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function openProjectForm(project) {
   const isEdit = Boolean(project);
   const p = project || { name: '', desc: '', status: 'dev', progress: 0, repo: '', cover: '', color: '' };
@@ -31,18 +54,12 @@ export function openProjectForm(project) {
     if (!f) return;
     if (f.size > 5 * 1024 * 1024) {
       err.textContent = '图片不能超过 5MB';
+      file.value = '';
       return;
     }
     err.textContent = '';
-    const dataUrl = await new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = () => resolve(r.result);
-      r.onerror = () => reject(new Error('读取图片失败'));
-      r.readAsDataURL(f);
-    });
     try {
-      const { url } = await api.upload(dataUrl);
-      cover.value = url;
+      cover.value = await shrinkToDataUrl(f);
       renderPreview();
     } catch (e) {
       err.textContent = e.message;

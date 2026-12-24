@@ -1,11 +1,16 @@
 // 全局状态：数据 + 当前视图
-import { api } from './api.js';
+import { api, cloud } from './api.js';
 import { toast, unlockToast, xpToast, levelUpToast, todayStr } from './ui.js';
 import { iconSvg } from './icons.js';
 
 export const store = {
   data: { projects: [], logs: [], stats: {}, player: null, achievements: [], palette: [] },
-  admin: false,
+  mode: 'guest', // own = 自己的数据 | shared = 看别人的公开主页 | guest = 未登录
+  canEdit: false,
+  user: null,
+  profile: null,
+  ownerName: '',
+  shareError: '',
   view: 'home',
   projectId: null,
   filter: 'all',
@@ -27,7 +32,9 @@ export function emit() {
 }
 
 function apply(payload) {
-  const { admin, newlyUnlocked, project, log, xpGain, levelUp, ...rest } = payload;
+  const {
+    newlyUnlocked, xpGain, levelUp, mode, canEdit, profile, ownerName, user, shareError, ...rest
+  } = payload;
   store.data = {
     projects: rest.projects || [],
     logs: rest.logs || [],
@@ -36,11 +43,19 @@ function apply(payload) {
     achievements: rest.achievements || [],
     palette: rest.palette || [],
   };
-  if (admin !== undefined) store.admin = admin;
-  (newlyUnlocked || []).forEach((id) => {
-    const badge = store.data.achievements.find((a) => a.id === id);
-    if (badge) unlockToast(badge, iconSvg(badge.icon, badge.tier));
-  });
+  if (mode !== undefined) store.mode = mode;
+  if (canEdit !== undefined) store.canEdit = canEdit;
+  if (profile !== undefined) store.profile = profile;
+  if (ownerName !== undefined) store.ownerName = ownerName;
+  if (user !== undefined) store.user = user;
+  store.shareError = shareError || '';
+  // 只读视图不弹解锁提示（那是主人自己的进度）
+  if (store.canEdit) {
+    (newlyUnlocked || []).forEach((id) => {
+      const badge = store.data.achievements.find((a) => a.id === id);
+      if (badge) unlockToast(badge, iconSvg(badge.icon, badge.tier));
+    });
+  }
   if (xpGain > 0) xpToast(xpGain);
   if (levelUp && store.data.player) levelUpToast(store.data.player);
   emit();
@@ -73,7 +88,7 @@ export function go(view, opts = {}) {
 export const projectById = (id) => store.data.projects.find((p) => p.id === id);
 export const logsOf = (projectId) => store.data.logs.filter((l) => l.projectId === projectId);
 
-// RPG 等级：经验值由服务端按数据推导（建项目/完成项目/登记记录/复活/解锁徽章）
+// RPG 等级：经验值由数据推导（建项目/完成项目/登记记录/复活/解锁徽章）
 export function playerStatus() {
   const p = store.data.player;
   const list = store.data.achievements;
@@ -94,4 +109,48 @@ export function playerStatus() {
     parts: p.parts,
     badgeXp: p.badgeXp,
   };
+}
+
+// ---------- 登录 / 注册：邮箱验证码 ----------
+let pendingOtp = null;
+
+export async function sendLoginCode(email) {
+  const sent = await cloud.auth.sendOtp({ email });
+  if (sent.error) throw new Error(sent.error.message || '验证码发送失败');
+  pendingOtp = { email, verificationId: sent.data.verificationId, isExistingUser: sent.data.isExistingUser };
+  return pendingOtp;
+}
+
+// 登录成功后把地址栏里的分享码去掉，回到自己的主页
+function dropShareParam() {
+  const u = new URL(location.href);
+  if (!u.searchParams.has('u')) return;
+  u.searchParams.delete('u');
+  history.replaceState(null, '', u.toString());
+}
+
+export async function verifyLoginCode(code) {
+  const pending = pendingOtp;
+  if (!pending) throw new Error('先获取验证码');
+  const done = await cloud.auth.verifyOtp({
+    email: pending.email,
+    verificationId: pending.verificationId,
+    isExistingUser: pending.isExistingUser,
+    token: code,
+  });
+  if (done.error) throw new Error(done.error.message || '验证码不对');
+  pendingOtp = null;
+  dropShareParam();
+  apply(await api.state());
+  return store.canEdit;
+}
+
+export async function logout() {
+  await api.logout();
+  apply(await api.state());
+}
+
+export async function saveProfile(patch) {
+  await api.updateProfile(patch);
+  apply(await api.state());
 }

@@ -395,6 +395,35 @@ button, input, select, textarea {
 .color-swatch { width: 26px; height: 26px; border: 2px solid var(--line); cursor: pointer; padding: 0; }
 .color-swatch.active { border-color: var(--fg); box-shadow: 0 0 0 2px var(--fg); }
 
+/* 分享与只读横幅 */
+.share-link {
+  background: var(--panel-2);
+  border: 2px solid var(--line);
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--cyan);
+  word-break: break-all;
+  user-select: all;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+  border-color: var(--amber);
+}
+.banner .hint { flex: 1; }
+.field label.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+  font-size: 16px;
+  cursor: pointer;
+}
+.field label.switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+
 @media (max-width: 900px) {
   .cal-layout { grid-template-columns: 1fr; }
   .day-panel { position: static; }

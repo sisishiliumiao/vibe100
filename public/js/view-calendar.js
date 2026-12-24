@@ -39,7 +39,7 @@ function dayPanel(byDate) {
           h('div', { class: 'log-item-head' },
             h('span', { class: 'log-item-project', onclick: () => p && go('project', { projectId: p.id }) },
               p ? p.name : '（已删除的项目）'),
-            store.admin
+            store.canEdit
               ? h('div', { class: 'log-actions' },
                 h('button', { class: 'btn btn-small', onclick: () => openLogForm({ log: l }) }, '改'),
                 h('button', {
@@ -54,10 +54,10 @@ function dayPanel(byDate) {
           h('div', { class: 'log-item-content' }, l.content));
       })
       : h('div', { class: 'empty' }, '这天还没有记录'),
-    store.admin
+    store.canEdit
       ? h('div', { class: 'actions' },
         h('button', { class: 'btn btn-primary', onclick: () => openLogForm({ date: store.calDate }) }, '+ 登记开发记录'))
-      : h('div', { class: 'hint' }, '登录管理员口令后可以登记记录'));
+      : h('div', { class: 'hint' }, '只读视图，不能登记记录'));
 }
 
 export function renderCalendar() {

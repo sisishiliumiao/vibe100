@@ -9,7 +9,7 @@ function logRow(l, project) {
   return h('div', { class: 'log-item', style: { borderLeftColor: project.color } },
     h('div', { class: 'log-item-head' },
       h('span', null, l.date),
-      store.admin
+      store.canEdit
         ? h('div', { class: 'log-actions' },
           h('button', { class: 'btn btn-small', onclick: () => openLogForm({ log: l }) }, '改'),
           h('button', {
@@ -47,9 +47,9 @@ export function renderProject() {
     h('div', { class: 'toolbar', style: { marginTop: 0 } },
       h('button', { class: 'btn', onclick: () => go('home') }, '← 返回概览'),
       h('span', { class: 'spacer' }),
-      store.admin ? h('button', { class: 'btn', onclick: () => openLogForm({ projectId: p.id }) }, '+ 登记记录') : null,
-      store.admin ? h('button', { class: 'btn', onclick: () => openProjectForm(p) }, '编辑') : null,
-      store.admin
+      store.canEdit ? h('button', { class: 'btn', onclick: () => openLogForm({ projectId: p.id }) }, '+ 登记记录') : null,
+      store.canEdit ? h('button', { class: 'btn', onclick: () => openProjectForm(p) }, '编辑') : null,
+      store.canEdit
         ? h('button', {
           class: 'btn btn-danger',
           onclick: async () => {
@@ -82,5 +82,5 @@ export function renderProject() {
       h('h2', { class: 'panel-title' }, `DEV.LOG // 开发记录 (${logs.length})`),
       logs.length
         ? h('div', { class: 'timeline' }, logs.map((l) => logRow(l, p)))
-        : h('div', { class: 'empty' }, store.admin ? '还没有记录，点右上角「+ 登记记录」。' : '还没有开发记录。')));
+        : h('div', { class: 'empty' }, store.canEdit ? '还没有记录，点右上角「+ 登记记录」。' : '还没有开发记录。')));
 }

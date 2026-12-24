@@ -55,10 +55,10 @@ export function renderHome() {
         onclick: () => { store.filter = k; go('home'); },
       }, label)),
       h('span', { class: 'spacer' }),
-      store.admin ? h('button', { class: 'btn btn-primary', onclick: () => openProjectForm() }, '+ 新建项目') : null),
+      store.canEdit ? h('button', { class: 'btn btn-primary', onclick: () => openProjectForm() }, '+ 新建项目') : null),
 
     list.length
       ? h('div', { class: 'cards' }, list.map(card))
       : h('div', { class: 'panel empty' },
-        projects.length ? '这个状态下还没有项目' : '还没有项目。登录后点「+ 新建项目」开张。'));
+        projects.length ? '这个状态下还没有项目' : store.canEdit ? '还没有项目，点右上角「+ 新建项目」开张。' : '还没有项目。'));
 }

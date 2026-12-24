@@ -1,0 +1,9 @@
+{
+  "name": "vibe100",
+  "version": "1.0.0",
+  "private": true,
+  "description": "100 个 vibecoding 项目管理系统",
+  "scripts": {
+    "start": "node server.js"
+  }
+}

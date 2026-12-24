@@ -1,0 +1,13 @@
+node_modules/
+.workbuddy/
+
+# 运行时数据：每个人自己的一份，不进仓库
+data/data.json
+data/data.tmp
+data/admin.pass
+uploads/*
+!uploads/.gitkeep
+
+*.log
+.DS_Store
+Thumbs.db

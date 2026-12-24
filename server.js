@@ -753,7 +753,7 @@ for (const id of Object.keys(data.achievements)) {
 if (evaluateAchievements(data).length) startupDirty = true;
 if (startupDirty) save();
 
-server.listen(PORT, () => {
+server.listen(PORT, '0.0.0.0', () => {
   console.log(`100 个 vibecoding 项目管理系统 已启动: http://localhost:${PORT}`);
   console.log(`管理员口令: ${ADMIN_PASS}`);
   console.log(process.env.ADMIN_PASS

@@ -3,7 +3,7 @@
 // - 分享链接（?u=<分享码>）：只读看别人的公开主页
 // - 未登录且没带分享码：落地页，看不到任何数据
 import {
-  PALETTE, today, computeStats, playerView, evaluateAchievements, achievementsView,
+  PALETTE, today, diffDays, computeStats, playerView, evaluateAchievements, achievementsView,
 } from './engine.js';
 
 const PUBLIC_CONFIG = {
@@ -134,6 +134,56 @@ async function inlineLocalCovers(d, ownerId) {
   }
 }
 
+// 开发中的项目超过 7 天没有新记录 → 自动搁置（写回数据库）
+// 起算点：该项目最后一条记录的日期；一条记录都没有就按开始日期。距今超过 7 天才算。
+const STALE_DAYS = 7;
+
+async function autoPauseStale(d, ownerId) {
+  const lastLog = {};
+  for (const l of d.logs) {
+    if (!lastLog[l.projectId] || l.date > lastLog[l.projectId]) lastLog[l.projectId] = l.date;
+  }
+  const now = today();
+  for (const p of d.projects) {
+    if (p.status !== 'dev') continue;
+    const last = lastLog[p.id] || p.createdAt;
+    if (!last || diffDays(last, now) <= STALE_DAYS) continue;
+    const rows = unwrap(await db.from('projects').update({ status: 'paused', paused_at: now })
+      .eq('id', p.id).eq('owner_id', ownerId).select('id'), '自动搁置');
+    if (rows.length) {
+      p.status = 'paused';
+      p.pausedAt = now;
+    }
+  }
+}
+
+// 登记记录时顺带同步项目：进度百分比、是否已完成；搁置的项目自动恢复开发中
+// 不改传入的 before：经验差要用改动前的数据算
+async function syncProjectFromLog(projectId, body, ownerId, projects) {
+  const p = projects.find((x) => x.id === projectId);
+  if (!p) return;
+  const now = today();
+  const patch = {};
+  if (body.markDone) {
+    patch.status = 'done';
+    patch.progress = 100;
+    patch.completed_at = p.createdAt && p.createdAt > now ? p.createdAt : now;
+  } else {
+    if (p.status !== 'done' && body.progress !== undefined && body.progress !== null && body.progress !== '') {
+      const n = Math.round(Number(body.progress));
+      if (!Number.isFinite(n) || n < 0 || n > 100) throw fail('进度必须是 0-100 的数字');
+      if (n !== p.progress) patch.progress = n;
+    }
+    if (p.status === 'paused') {
+      patch.status = 'dev';
+      patch.revived_at = now;
+    }
+  }
+  if (!Object.keys(patch).length) return;
+  unwrap(await db.from('projects').update(patch)
+    .eq('id', projectId).eq('owner_id', ownerId).select('id'), '更新项目进度');
+}
+
 // 成就解锁记录补写到云端；返回本次新解锁的 id
 async function syncAchievements(d, ownerId) {
   const newly = evaluateAchievements(d);
@@ -235,6 +285,7 @@ export const api = {
       ctx.ownerName = ctx.profile.display_name;
       const d = await loadAll(ctx.ownerId);
       await inlineLocalCovers(d, ctx.ownerId);
+      await autoPauseStale(d, ctx.ownerId);
       const out = payload(d, await syncAchievements(d, ctx.ownerId));
       if (code && !shared) out.shareError = '这个分享链接无效，或者对方已经关闭分享。';
       return out;
@@ -301,6 +352,7 @@ export const api = {
     const before = await loadAll(owner);
     const l = normalizeLog(body, null, before.projects);
     unwrap(await db.from('logs').insert({ ...toLogRow(l), owner_id: owner }), '登记记录');
+    await syncProjectFromLog(l.projectId, body, owner, before.projects);
     return this.afterWrite(before);
   },
 

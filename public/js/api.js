@@ -19,8 +19,20 @@ export { cloud };
 
 const fail = (msg) => new Error(msg);
 
+// 登录凭证失效时数据库会返回英文的 RLS / 权限报错。界面以为自己登录着，写请求却没有身份。
+// 统一换成中文，并标记 authLost，让外层把界面切回未登录。
+const AUTH_LOST = /row-level security|permission denied|42501|invalid token|unauthorized|not authenticated/i;
+
 function unwrap({ data, error }, what) {
-  if (error) throw fail(error.message || `${what}失败`);
+  if (error) {
+    const msg = error.message || `${what}失败`;
+    if (ctx.mode === 'own' && (AUTH_LOST.test(msg) || AUTH_LOST.test(error.code || ''))) {
+      const e = fail('登录状态已失效，请重新登录后再试');
+      e.authLost = true;
+      throw e;
+    }
+    throw fail(msg);
+  }
   return data;
 }
 

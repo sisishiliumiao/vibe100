@@ -72,6 +72,10 @@ export async function run(fn) {
     apply(payload);
     return payload;
   } catch (e) {
+    // 登录凭证失效：重新读一次状态，界面会切回未登录，再提示重新登录
+    if (e.authLost) {
+      try { apply(await api.state()); } catch (err) { /* 读不到就保持原样 */ }
+    }
     toast(e.message, 'error');
     throw e;
   }
